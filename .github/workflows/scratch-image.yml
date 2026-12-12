@@ -44,6 +44,7 @@ jobs:
       - name: Build the page
         run: |
           pnpm -C web install --frozen-lockfile
+          pnpm -C web test
           pnpm -C web build
       - name: gofmt
         run: test -z "$(gofmt -l .)" || { gofmt -l .; exit 1; }

@@ -1,5 +1,5 @@
-// Command claude-usage serves the usage page and forwards its two data calls
-// to CLIProxyAPI's /usage and /history routes, adding the history key.
+// Command claude-usage serves the usage page and forwards its data calls
+// to CLIProxyAPI, adding the history key.
 package main
 
 import (
@@ -71,17 +71,18 @@ func env(name string) (string, error) {
 	return v, nil
 }
 
-// newHandler serves the embedded page, GET /api/usage and GET /api/history.
+// newHandler serves the embedded page and the three read-only data routes.
 func newHandler(proxyURL, key string) (http.Handler, error) {
 	page, err := fs.Sub(build, "web/build")
 	if err != nil {
 		return nil, err
 	}
-	// /usage fetches every account live from Anthropic, so allow it some time.
+	// Keep the live reads independent so one provider cannot delay the other.
 	client := &http.Client{Timeout: time.Minute}
 	mux := http.NewServeMux()
 	mux.Handle("GET /", http.FileServerFS(page))
 	mux.Handle("GET /api/usage", forward(client, proxyURL+"/usage", key))
+	mux.Handle("GET /api/usage/codex", forward(client, proxyURL+"/usage/codex", key))
 	mux.Handle("GET /api/history", forward(client, proxyURL+"/history", key))
 	return mux, nil
 }

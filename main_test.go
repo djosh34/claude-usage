@@ -30,7 +30,11 @@ func TestForwardsWithHistoryKey(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	for path, want := range map[string]string{"/api/usage": "/usage", "/api/history": "/history"} {
+	for path, want := range map[string]string{
+		"/api/usage":       "/usage",
+		"/api/usage/codex": "/usage/codex",
+		"/api/history":     "/history",
+	} {
 		rec := get(t, h, http.MethodGet, path)
 		if rec.Code != http.StatusOK || rec.Body.String() != `{"path":"`+want+`"}` {
 			t.Errorf("%s: got %d %q", path, rec.Code, rec.Body.String())
@@ -77,6 +81,7 @@ func TestServesNothingElse(t *testing.T) {
 		want         int
 	}{
 		{http.MethodPost, "/api/usage", http.StatusMethodNotAllowed},
+		{http.MethodPost, "/api/usage/codex", http.StatusMethodNotAllowed},
 		{http.MethodGet, "/api/other", http.StatusNotFound},
 		{http.MethodGet, "/usage", http.StatusNotFound},
 		{http.MethodPost, "/", http.StatusMethodNotAllowed},
@@ -94,7 +99,7 @@ func TestServesEmbeddedPage(t *testing.T) {
 		t.Fatal(err)
 	}
 	rec := get(t, h, http.MethodGet, "/")
-	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), "<title>Claude usage</title>") {
+	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), "<title>Account usage</title>") {
 		t.Fatalf("/: got %d", rec.Code)
 	}
 	if rec := get(t, h, http.MethodGet, "/_app/version.json"); rec.Code != http.StatusOK {

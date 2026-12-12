@@ -1,5 +1,6 @@
 <script lang="ts">
 	import Chart from '../lib/Chart.svelte';
+	import { onDestroy } from 'svelte';
 	import { load, type Data } from '../lib/data';
 	import { fmtAgo, fmtDay, fmtIn, fmtTime } from '../lib/format';
 
@@ -16,18 +17,31 @@
 		return () => clearInterval(id);
 	});
 
-	// Fetches /api/usage and /api/history. Only the button and the first load call it.
+	let request: AbortController | undefined;
+	let loadingCodex = $state(false);
+	onDestroy(() => request?.abort());
+
 	async function refresh() {
 		if (busy) return;
+		request?.abort();
+		request = new AbortController();
+		const { signal } = request;
 		busy = true;
+		loadingCodex = false;
 		try {
-			data = await load();
+			const result = await load(signal);
+			data = result.data;
 			loadedAt = now = data.fetchedAt;
 			failed = null;
-		} catch (e) {
-			failed = e instanceof Error ? e.message : String(e);
-		} finally {
+			// Claude and the charts are ready. Refresh can supersede a slow Codex read.
 			busy = false;
+			loadingCodex = true;
+			const codex = await result.codex;
+			if (!signal.aborted) data = { ...data, accounts: [...data.accounts, ...codex] };
+		} catch (e) {
+			if (!signal.aborted) failed = e instanceof Error ? e.message : String(e);
+		} finally {
+			if (!signal.aborted) busy = loadingCodex = false;
 		}
 	}
 	refresh();
@@ -50,7 +64,7 @@
 >
 	<header class="flex items-start justify-between gap-4">
 		<div>
-			<h1 class="m-0 font-serif text-[30px] leading-[1.1] font-normal tracking-[-0.01em]">Claude usage</h1>
+			<h1 class="m-0 font-serif text-[30px] leading-[1.1] font-normal tracking-[-0.01em]">Account usage</h1>
 			<!-- Fixed box: the ticking text can never reflow anything. -->
 			<p class="mt-1.5 h-[19px] w-40 overflow-hidden text-[13px] leading-[19px] whitespace-nowrap text-muted tabular-nums">
 				{data.fetchedAt ? fmtAgo(now - loadedAt) : busy ? 'Loading' : 'Not loaded'}
@@ -88,8 +102,8 @@
 		{#each windows as a (a.id)}
 			<article class="border-b border-hair pt-[18px] pb-5">
 				<h3 class="mb-3.5 flex min-w-0 items-center gap-2.5 text-sm font-medium {a.error ? 'text-muted' : ''}">
-					<i class="h-[3px] w-4 flex-none rounded-sm" style:background={a.error ? 'var(--color-axis)' : a.color}></i>
-					<span class="truncate">{a.email}</span>
+					<i class="swatch" class:codex={a.codex} style:color={a.error ? 'var(--color-axis)' : a.color}></i>
+					<span class="wrap-anywhere">{a.label}</span>
 				</h3>
 				{#if a.error}
 					<p class="text-[13px] leading-[1.35] text-muted">Usage unavailable: {a.error}</p>
@@ -128,6 +142,9 @@
 				{/if}
 			</article>
 		{/each}
+		{#if loadingCodex}
+			<p class="py-4 text-sm text-ink-2" role="status">Loading Codex quota…</p>
+		{/if}
 	</section>
 
 	{#each [{ key: 'h5', title: '5-hour window', preset: '1d' }, { key: 'wk', title: 'Weekly window', preset: '1w' }] as const as c (c.key)}

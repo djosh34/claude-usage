@@ -117,10 +117,11 @@
 		return {
 			t,
 			x: x(t),
-			rows: series.map((s) => ({ id: s.id, color: s.color, name: s.email.split('@')[0], v: s[key][i] }))
+			rows: series.map((s) => ({ id: s.id, color: s.color, codex: s.codex, name: s.label, v: s[key][i] }))
 		};
 	});
-	const tipLeft = $derived(ro ? Math.max(84, Math.min(W - 84, ro.x)) : 0);
+	const tipWidth = $derived(Math.min(280, W));
+	const tipLeft = $derived(ro ? Math.max(0, Math.min(W - tipWidth, ro.x - tipWidth / 2)) : 0);
 
 	// Gestures: one finger dragging sideways pans, two fingers pinch-zoom around
 	// their midpoint. The wrapper has touch-action: pan-y, so the browser keeps
@@ -285,8 +286,8 @@
 <p class="mt-1.5 h-4 text-xs leading-4 whitespace-nowrap text-ink-2 tabular-nums" data-range>{range}</p>
 <ul class="mt-3 mb-1.5 flex flex-wrap gap-x-4 gap-y-1.5 text-xs text-ink-2">
 	{#each series as a (a.id)}
-		<li class="flex items-center gap-[7px]">
-			<i class="h-[3px] w-4 rounded-sm" style:background={a.color}></i>{a.email}
+		<li class="flex min-w-0 items-center gap-[7px]">
+			<i class="swatch" class:codex={a.codex} style:color={a.color}></i><span class="wrap-anywhere">{a.label}</span>
 		</li>
 	{/each}
 </ul>
@@ -341,6 +342,7 @@
 						{d}
 						fill="none"
 						stroke={series[i].color}
+						stroke-dasharray={series[i].codex ? '6 4' : undefined}
 						stroke-width="1.75"
 						stroke-linejoin="round"
 						stroke-linecap="round"
@@ -365,15 +367,16 @@
 
 	{#if ro}
 		<div
-			class="pointer-events-none absolute -top-1.5 min-w-[150px] -translate-x-1/2 -translate-y-full rounded-lg border border-hair bg-white px-2.5 py-2 text-xs whitespace-nowrap shadow-[0_4px_14px_rgba(28,27,24,.08)]"
-			style:left="{(tipLeft / W) * 100}%"
+			class="pointer-events-none absolute -top-1.5 -translate-y-full rounded-lg border border-hair bg-white px-2.5 py-2 text-xs shadow-[0_4px_14px_rgba(28,27,24,.08)]"
+			style:width="{tipWidth}px"
+			style:left="{tipLeft}px"
 		>
 			<div class="mb-1 text-muted">{fmtDay(ro.t)} {fmtDate(ro.t)}, {fmtTime(ro.t)}</div>
 			{#each ro.rows as r (r.id)}
 				<div class="flex items-center gap-[7px]">
-					<i class="h-[3px] w-4 rounded-sm" style:background={r.color}></i>
+					<i class="swatch" class:codex={r.codex} style:color={r.color}></i>
 					<b class="min-w-[34px] font-semibold tabular-nums">{Number.isNaN(r.v) ? '–' : `${Math.round(r.v)}%`}</b>
-					<span class="text-ink-2">{r.name}</span>
+					<span class="wrap-anywhere text-ink-2">{r.name}</span>
 				</div>
 			{/each}
 		</div>
