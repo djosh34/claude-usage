@@ -54,11 +54,9 @@ async function get<T>(path: string, signal: AbortSignal): Promise<T> {
 	return res.json();
 }
 
-export async function load(signal: AbortSignal): Promise<{ data: Data; codex: Promise<Account[]> }> {
+export async function load(signal: AbortSignal): Promise<{ data: Data; withCodex: Promise<Data> }> {
 	// Never put the optional live read in the promise that gates Claude and history.
-	const codex = get<UsageEntry[]>('/api/usage/codex', signal).catch(() => [
-		{ account: 'codex:', email: '', error: 'Could not load Codex quota' }
-	]);
+	const codex = get<UsageEntry[]>('/api/usage/codex', signal).catch(() => null);
 	const [usage, history] = await Promise.all([
 		get<UsageEntry[]>('/api/usage', signal), get<History>('/api/history', signal)
 	]);
@@ -69,9 +67,12 @@ export async function load(signal: AbortSignal): Promise<{ data: Data; codex: Pr
 	const counts = { Claude: 0, Codex: 0 };
 	const byId = new Map<string, Account>();
 	function account(id: string, email: string): Account {
-		const existing = byId.get(id);
-		if (existing) return existing;
 		const provider = id.startsWith('codex:') ? 'Codex' : 'Claude';
+		const existing = byId.get(id);
+		if (existing) {
+			if (email) existing.label = `${provider} ${email}`;
+			return existing;
+		}
 		const index = counts[provider]++;
 		const color = palette[provider][index] ?? `hsl(${(index * 137 + (provider === 'Codex' ? 160 : 0)) % 360} 60% 36%)`;
 		const a: Account = {
@@ -96,7 +97,15 @@ export async function load(signal: AbortSignal): Promise<{ data: Data; codex: Pr
 	}
 	const stored = history.accounts.map((h) => account(h.account, h.email));
 	const data = { accounts: cards(usage), series: grid(stored, history, fetchedAt), fetchedAt };
-	return { data, codex: codex.then(cards) };
+	const withCodex = codex.then((entries) => {
+		const extra = cards(Array.isArray(entries) ? entries : [
+			{ account: 'codex:', email: '', error: 'Could not load Codex quota' }
+		]);
+		// The grid was built before Codex answered. Refresh labels without rebuilding samples.
+		const series = data.series.map((s, i) => s.label === stored[i].label ? s : { ...s, label: stored[i].label });
+		return { accounts: [...data.accounts, ...extra], series, fetchedAt };
+	});
+	return { data, withCodex };
 }
 
 // The grid runs up to the fetch, so a silence at the end shows as a gap too.

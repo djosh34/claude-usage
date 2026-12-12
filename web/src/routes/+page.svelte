@@ -19,6 +19,7 @@
 
 	let request: AbortController | undefined;
 	let loadingCodex = $state(false);
+	let codexHeight = $state(0);
 	onDestroy(() => request?.abort());
 
 	async function refresh() {
@@ -36,8 +37,8 @@
 			// Claude and the charts are ready. Refresh can supersede a slow Codex read.
 			busy = false;
 			loadingCodex = true;
-			const codex = await result.codex;
-			if (!signal.aborted) data = { ...data, accounts: [...data.accounts, ...codex] };
+			const complete = await result.withCodex;
+			if (!signal.aborted) data = complete;
 		} catch (e) {
 			if (!signal.aborted) failed = e instanceof Error ? e.message : String(e);
 		} finally {
@@ -100,7 +101,10 @@
 
 	<section class="mt-7 border-t border-hair" aria-label="Accounts">
 		{#each windows as a (a.id)}
-			<article class="border-b border-hair pt-[18px] pb-5">
+			<article
+				class="border-b border-hair pt-[18px] pb-5"
+				bind:clientHeight={null, (height) => { if (a.codex && height) codexHeight = height; }}
+			>
 				<h3 class="mb-3.5 flex min-w-0 items-center gap-2.5 text-sm font-medium {a.error ? 'text-muted' : ''}">
 					<i class="swatch" class:codex={a.codex} style:color={a.error ? 'var(--color-axis)' : a.color}></i>
 					<span class="wrap-anywhere">{a.label}</span>
@@ -143,7 +147,7 @@
 			</article>
 		{/each}
 		{#if loadingCodex}
-			<p class="py-4 text-sm text-ink-2" role="status">Loading Codex quota…</p>
+			<p class="py-4 text-sm text-ink-2" style:min-height="{codexHeight}px" role="status">Loading Codex quota…</p>
 		{/if}
 	</section>
 

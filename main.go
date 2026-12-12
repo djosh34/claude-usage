@@ -77,7 +77,7 @@ func newHandler(proxyURL, key string) (http.Handler, error) {
 	if err != nil {
 		return nil, err
 	}
-	// Keep the live reads independent so one provider cannot delay the other.
+	// Live quota reads may need to refresh credentials, so allow up to a minute.
 	client := &http.Client{Timeout: time.Minute}
 	mux := http.NewServeMux()
 	mux.Handle("GET /", http.FileServerFS(page))
