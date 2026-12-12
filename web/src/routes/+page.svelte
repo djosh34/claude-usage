@@ -19,7 +19,8 @@
 
 	let request: AbortController | undefined;
 	let loadingCodex = $state(false);
-	let codexHeight = $state(0);
+	let accountList: HTMLElement;
+	let reservedHeight = $state(0);
 	onDestroy(() => request?.abort());
 
 	async function refresh() {
@@ -28,9 +29,11 @@
 		request = new AbortController();
 		const { signal } = request;
 		busy = true;
-		loadingCodex = false;
 		try {
 			const result = await load(signal);
+			if (signal.aborted) return;
+			// Reserve the whole list, including any placeholder from an earlier Refresh.
+			reservedHeight = accountList.getBoundingClientRect().height;
 			data = result.data;
 			loadedAt = now = data.fetchedAt;
 			failed = null;
@@ -99,12 +102,14 @@
 		</p>
 	{/if}
 
-	<section class="mt-7 border-t border-hair" aria-label="Accounts">
+	<section
+		class="mt-7 border-t border-hair"
+		aria-label="Accounts"
+		bind:this={accountList}
+		style:min-height={loadingCodex ? `${reservedHeight}px` : undefined}
+	>
 		{#each windows as a (a.id)}
-			<article
-				class="border-b border-hair pt-[18px] pb-5"
-				bind:clientHeight={null, (height) => { if (a.codex && height) codexHeight = height; }}
-			>
+			<article class="border-b border-hair pt-[18px] pb-5">
 				<h3 class="mb-3.5 flex min-w-0 items-center gap-2.5 text-sm font-medium {a.error ? 'text-muted' : ''}">
 					<i class="swatch" class:codex={a.codex} style:color={a.error ? 'var(--color-axis)' : a.color}></i>
 					<span class="wrap-anywhere">{a.label}</span>
@@ -147,7 +152,7 @@
 			</article>
 		{/each}
 		{#if loadingCodex}
-			<p class="py-4 text-sm text-ink-2" style:min-height="{codexHeight}px" role="status">Loading Codex quota…</p>
+			<p class="py-4 text-sm text-ink-2" role="status">Loading Codex quota…</p>
 		{/if}
 	</section>
 
