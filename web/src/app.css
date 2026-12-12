@@ -8,10 +8,6 @@
 	--color-hair: #e6e4dc;
 	--color-axis: #cfccc1;
 	--color-press: #f3f1ea;
-	--color-acct-1: #c6613f;
-	--color-acct-1-track: #f1ddd4;
-	--color-acct-2: #3b6cb4;
-	--color-acct-2-track: #d9e3f1;
 	--font-serif: 'Iowan Old Style', 'Charter', 'Source Serif 4', 'Source Serif Pro', Georgia, serif;
 	--font-sans: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
 }
@@ -37,6 +33,15 @@
 	button {
 		-webkit-tap-highlight-color: transparent;
 	}
+}
+
+.swatch {
+	flex: none;
+	width: 18px;
+	border-top: 3px solid;
+}
+.swatch.codex {
+	border-top-style: dashed;
 }
 
 @keyframes spin {

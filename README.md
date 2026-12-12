@@ -1,19 +1,20 @@
 # claude-usage
 
-A small mobile web page that shows Claude account usage from CLIProxyAPI.
+The Account usage page shows Claude and optional Codex quota from CLIProxyAPI.
 
-For every Claude account it shows the percentage used of the 5-hour and weekly
+For each account it shows the percentage used of the 5-hour and weekly
 limits with their reset times, and a chart of each window over time. The page is
 read-only and loads data when it opens and when you press Refresh.
 
 It is a SvelteKit page (`web/`, static build) embedded in a Go server. The server
-serves the page and forwards two calls to a [CLIProxyAPI fork](https://github.com/djosh34/CLIProxyAPI)
+serves the page and forwards three calls to a [CLIProxyAPI fork](https://github.com/djosh34/CLIProxyAPI)
 with its `history` block enabled:
 
 - `GET /api/usage` goes to the proxy's `GET /usage`
+- `GET /api/usage/codex` goes to the proxy's `GET /usage/codex`
 - `GET /api/history` goes to the proxy's `GET /history`
 
-It adds `Authorization: Bearer <history key>` to both and serves nothing else.
+It adds `Authorization: Bearer <history key>` to each request. Set `CLIPROXY_HISTORY_PI` on the proxy to enable Codex. The page loads Claude and history without waiting for Codex. It identifies Codex accounts by their `codex:` ID prefix and draws their lines with dashes.
 
 ## Configuration
 
@@ -33,6 +34,7 @@ The Go package embeds `web/build`, so build the page first:
 
 ```sh
 pnpm -C web install --frozen-lockfile
+pnpm -C web test
 pnpm -C web build
 go test ./...
 go build -o claude-usage .
